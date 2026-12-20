@@ -22,15 +22,6 @@ class LiveSnapshot(BaseModel):
     received_at: datetime
 
 
-class PumpCommand(BaseModel):
-    mode: Literal["AUTO", "MANUAL"]
-    pump_on: bool
-
-
-class TamperResetCommand(BaseModel):
-    reset_tamper: bool = True
-
-
 class CropProfile(BaseModel):
     soil_on_pct: float = Field(ge=0, le=100)
     soil_off_pct: float = Field(ge=0, le=100)

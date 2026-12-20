@@ -46,10 +46,7 @@ async def lifespan(app: FastAPI):
     app.state.database = database
     app.state.hub = hub
     app.state.weather = WeatherService()
-    app.state.crop_profile = {
-        "soil_on_pct": 35, "soil_off_pct": 55, "crop_name": "Soybean",
-        "bin_height_cm": 95, "bin_area_cm2": 2500, "latitude": 0.0, "longitude": 0.0,
-    }
+    app.state.crop_profile = None
     poller = FirebasePoller(settings, database, hub.broadcast)
     app.state.poller = poller
     try:
@@ -59,7 +56,7 @@ async def lifespan(app: FastAPI):
         if isinstance(stored_profile, dict):
             app.state.crop_profile = CropProfile.model_validate(stored_profile).model_dump()
     except (httpx.HTTPError, ValueError) as exc:
-        logging.info("No valid Firebase crop profile loaded; using editable defaults: %s", exc)
+        logging.info("No valid Firebase crop profile loaded: %s", exc)
     worker = asyncio.create_task(poller.run(), name="firebase-poller")
     try:
         yield
@@ -72,7 +69,7 @@ async def lifespan(app: FastAPI):
         await database.close()
 
 
-app = FastAPI(title="AgroPulse API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="KisanPlan API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
     allow_methods=["*"], allow_headers=["*"],

@@ -18,7 +18,7 @@ export const api = {
   history: (node: "irrigation" | "storage", range: RangeKey) =>
     request<HistoryPoint[]>(`/api/telemetry/history/${node}?range=${range}`),
   pumpRuns: () => request<{ runs: Array<Record<string, string | number | null>>; runtime_minutes: number; estimated_water_l: number }>("/api/telemetry/pump-runs"),
-  profile: () => request<CropProfile>("/api/control/crop-profile"),
+  profile: () => request<CropProfile | null>("/api/control/crop-profile"),
 };
 
 export function historyCsvUrl(node: "irrigation" | "storage", range: RangeKey): string {

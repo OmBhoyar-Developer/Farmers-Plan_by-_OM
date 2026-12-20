@@ -76,6 +76,6 @@ def build_advisories(
         advisories.append({
             "severity": "INFO", "title": "No immediate action",
             "message": "No actionable agronomic alerts are present in the latest available readings.",
-            "source": "AgroPulse",
+            "source": "KisanPlan",
         })
     return advisories
