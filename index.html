@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgroPulse | Firebase Realtime Farm &amp; Storage Console</title>
+<style>
+  :root {
+    --bg: #060b16;
+    --surface: #0e172a;
+    --surface-2: #15223b;
+    --surface-3: #1b2c4b;
+    --border: #243759;
+    --txt: #f1f5f9;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --green: #10b981;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--txt);
+    line-height: 1.45;
+    padding-bottom: 48px;
+  }
+
+  /* Top Navigation Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(6, 11, 22, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, #059669, #0284c7);
+    display: grid; place-items: center; flex-shrink: 0;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+  }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand p { margin: 0; font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.ok { color: #6ee7b7; border-color: #065f46; background: rgba(16, 185, 129, 0.14); }
+  .badge.warn { color: #fcd34d; border-color: #92400e; background: rgba(245, 158, 11, 0.14); }
+  .badge.err { color: #fca5a5; border-color: #7f1d1d; background: rgba(239, 68, 68, 0.16); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .dot.pulse { animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.82)} }
+
+  select, button, input {
+    font: inherit;
+    background: var(--surface-2);
+    color: var(--txt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  button { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  button:hover { background: var(--surface-3); border-color: #385280; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+
+  /* Layout Container */
+  .container { max-width: 1320px; margin: 0 auto; padding: 18px 20px 0; }
+
+  /* Alerts Strip */
+  .alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .alert-bar {
+    padding: 11px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border: 1px solid var(--border); background: var(--surface);
+  }
+  .alert-bar.danger { background: rgba(239, 68, 68, 0.16); border-color: var(--red); color: #fecaca; }
+  .alert-bar.warn { background: rgba(245, 158, 11, 0.14); border-color: var(--amber); color: #fde68a; }
+  .alert-bar.ok { background: rgba(16, 185, 129, 0.13); border-color: var(--green); color: #a7f3d0; }
+
+  /* Section Header */
+  .sec-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 22px 2px 10px;
+  }
+  .sec-head h2 {
+    margin: 0; font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+  }
+  .sec-meta { font-size: 11px; color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* Panels & Grids */
+  .grid-main { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 980px) { .grid-main { grid-template-columns: 1.15fr 0.85fr; } }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 640px) { .kpi-grid.cols-4 { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 640px) { .kpi-grid.cols-3 { grid-template-columns: repeat(3, 1fr); } }
+
+  .card {
+    background: var(--surface-2);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 12px 13px;
+  }
+  .c-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .c-lbl { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .c-key { font-size: 10px; color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+  .c-val { font-size: 24px; font-weight: 750; margin-top: 6px; letter-spacing: -0.02em; word-break: break-word; }
+  .c-val.sm { font-size: 16px; }
+  .c-unit { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+  .c-sub { font-size: 11px; color: var(--dim); margin-top: 4px; }
+
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16); color: var(--txt); text-transform: uppercase; white-space: nowrap;
+  }
+  .pill.good { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+  .pill.warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  .pill.bad  { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+  .pill.info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+
+  .bar-track { height: 8px; background: #081020; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar-fill { height: 100%; width: 0%; border-radius: 99px; transition: width 0.45s ease, background 0.3s ease; }
+
+  /* Storage Silo Visual */
+  .silo-layout { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: stretch; margin-bottom: 12px; }
+  @media (max-width: 520px) { .silo-layout { grid-template-columns: 1fr; } }
+  .silo-tank {
+    position: relative;
+    min-height: 170px;
+    border-radius: 14px;
+    border: 2px solid var(--border);
+    background: #081020;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .silo-liquid {
+    width: 100%;
+    height: 0%;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.85), rgba(5, 150, 105, 0.95));
+    transition: height 0.55s ease, background 0.3s ease;
+  }
+  .silo-overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 8px;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+  }
+  .silo-overlay strong { font-size: 22px; }
+  .silo-overlay span { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #e2e8f0; }
+
+  /* Inline SVG Charts */
+  .chart-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+  @media (min-width: 760px) { .chart-grid { grid-template-columns: repeat(3, 1fr); } }
+  .chart-box {
+    background: var(--surface-2); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 12px; padding: 12px;
+  }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .chart-head span { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .chart-head strong { font-size: 13px; color: var(--txt); }
+  svg.spark { width: 100%; height: 74px; display: block; }
+
+  /* Tables */
+  .table-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { background: #0a1222; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  tbody tr:hover { background: rgba(56, 189, 248, 0.05); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* Raw JSON & Complete Key-Value Panel */
+  pre.json-box {
+    margin: 0;
+    padding: 14px;
+    border-radius: 12px;
+    background: #081020;
+    border: 1px solid var(--border);
+    color: #93c5fd;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-x: auto;
+    max-height: 420px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+      </svg>
+    </div>
+    <div>
+      <h1>AgroPulse Telemetry Console</h1>
+      <p id="dbUrlLabel">farmer-assist-asymptote-default-rtdb.firebaseio.com</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <span id="connBadge" class="badge"><span class="dot pulse"></span>CONNECTING</span>
+    <span id="syncTimeBadge" class="badge">Sync: --</span>
+    <select id="pollSelect" title="Polling Interval">
+      <option value="1000">1s Poll</option>
+      <option value="2000" selected>2s Poll</option>
+      <option value="5000">5s Poll</option>
+    </select>
+    <button id="pauseBtn" onclick="togglePause()">Pause</button>
+    <button class="primary" onclick="fetchDatabase(true)">Refresh Now</button>
+    <button onclick="toggleRawJson()">Raw JSON</button>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Dynamic Alert Stack -->
+  <div id="alertStack" class="alerts"></div>
+
+  <!-- Primary Two-Column Node Split -->
+  <div class="grid-main">
+
+    <!-- LEFT COLUMN: ESP32 SMART IRRIGATION & WEATHER -->
+    <div>
+      <div class="sec-head">
+        <h2>1. Smart Irrigation &amp; Pump Control (ESP32)</h2>
+        <span id="irrMeta" class="sec-meta">/irrigation_weather/live</span>
+      </div>
+      <section class="panel">
+        <div class="kpi-grid cols-3" style="margin-bottom: 10px;">
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Pump State</span>
+              <span id="pumpPill" class="pill">--</span>
+            </div>
+            <div id="pumpVal" class="c-val">--</div>
+            <div class="c-key">pump_state / pump_on</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Control Mode</span>
+              <span id="modePill" class="pill info">--</span>
+            </div>
+            <div id="modeVal" class="c-val">--</div>
+            <div class="c-key">control_mode</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Node Uptime</span>
+              <span id="irrNodePill" class="pill">--</span>
+            </div>
+            <div id="irrUptimeVal" class="c-val sm">--</div>
+            <div class="c-key">uptime_sec</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 10px;">
+          <div class="c-lbl">System Status</div>
+          <div id="sysStatusVal" class="c-val sm" style="margin-top: 3px;">Waiting for Firebase data...</div>
+          <div class="c-key">system_status</div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Soil Moisture</span>
+              <span id="soilPill" class="pill">--</span>
+            </div>
+            <div class="c-val"><span id="soilVal">--</span><span class="c-unit">%</span></div>
+            <div class="bar-track"><div id="soilBar" class="bar-fill"></div></div>
+            <div class="c-key">soil_moisture_pct / soil_status</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Rain Intensity</span>
+              <span id="rainPill" class="pill">--</span>
+            </div>
+            <div class="c-val"><span id="rainVal">--</span><span class="c-unit">%</span></div>
+            <div class="bar-track"><div id="rainBar" class="bar-fill" style="background: var(--cyan);"></div></div>
+            <div class="c-key">rain_intensity_pct / rain_status / is_raining</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="sec-head">
+        <h2>2. Microclimate &amp; Weather (DHT11)</h2>
+        <span class="sec-meta">Calculated Agronomic Indices</span>
+      </div>
+      <section class="panel">
+        <div class="kpi-grid cols-4">
+          <div class="card">
+            <div class="c-lbl">Temperature</div>
+            <div class="c-val"><span id="tempVal">--</span><span class="c-unit">&deg;C</span></div>
+            <div class="c-key">temperature_c</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">Humidity</div>
+            <div class="c-val"><span id="humVal">--</span><span class="c-unit">%</span></div>
+            <div class="c-key">humidity_pct</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">Heat Index</div>
+            <div class="c-val"><span id="hiVal">--</span><span class="c-unit">&deg;C</span></div>
+            <div class="c-key">heat_index_c</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">VPD</div>
+            <div class="c-val"><span id="vpdVal">--</span><span class="c-unit">kPa</span></div>
+            <div class="c-key">vpd_kpa</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="sec-head">
+        <h2>3. Air Quality &amp; Gas Parameters (MQ-09 &amp; MQ-135)</h2>
+        <span class="sec-meta">Calibrated PPM &amp; AQI</span>
+      </div>
+      <section class="panel">
+        <div class="kpi-grid" style="margin-bottom: 10px;">
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Air Quality Index</span>
+              <span id="aqPill" class="pill">--</span>
+            </div>
+            <div class="c-val"><span id="aqiVal">--</span><span class="c-unit">/ 500</span></div>
+            <div class="bar-track"><div id="aqiBar" class="bar-fill"></div></div>
+            <div class="c-key">aqi / air_quality</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Gas Safety Alert</span>
+              <span id="gasAlertPill" class="pill">--</span>
+            </div>
+            <div id="gasAlertVal" class="c-val">--</div>
+            <div class="c-sub">Thresholds: CO 50 | CH4 500 | CO2 1500 | NH3 25</div>
+            <div class="c-key">gas_alert</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid cols-4">
+          <div class="card">
+            <div class="c-lbl">CO&#8322; Eq</div>
+            <div class="c-val"><span id="co2Val">--</span><span class="c-unit">ppm</span></div>
+            <div class="c-key">co2_eq_ppm</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">Ammonia (NH&#8323;)</div>
+            <div class="c-val"><span id="nh3Val">--</span><span class="c-unit">ppm</span></div>
+            <div class="c-key">nh3_ppm</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">CO</div>
+            <div class="c-val"><span id="coVal">--</span><span class="c-unit">ppm</span></div>
+            <div class="c-key">co_ppm</div>
+          </div>
+          <div class="card">
+            <div class="c-lbl">CH&#8324; / LPG</div>
+            <div class="c-val"><span id="ch4Val">--</span><span class="c-unit">ppm</span></div>
+            <div class="c-key">ch4_lpg_ppm</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: ESP8266 SMART AGRICULTURAL STORAGE -->
+    <div>
+      <div class="sec-head">
+        <h2>4. Smart Agricultural Storage (ESP8266)</h2>
+        <span id="storMeta" class="sec-meta">/storage_monitor/live</span>
+      </div>
+      <section class="panel">
+        <div class="silo-layout">
+          <div class="silo-tank">
+            <div id="siloFillVisual" class="silo-liquid"></div>
+            <div class="silo-overlay">
+              <strong id="sFillBig">--%</strong>
+              <span id="sStatusOverlay">--</span>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card">
+              <div class="c-top">
+                <span class="c-lbl">Stock Status</span>
+                <span id="sStockPill" class="pill">--</span>
+              </div>
+              <div class="c-val"><span id="sVolVal">--</span><span class="c-unit">L</span></div>
+              <div class="c-key">estimated_volume_l</div>
+            </div>
+            <div class="card">
+              <div class="c-lbl">Stock Height</div>
+              <div class="c-val"><span id="sHeightVal">--</span><span class="c-unit">cm</span></div>
+              <div class="c-key">stock_height_cm</div>
+            </div>
+            <div class="card">
+              <div class="c-lbl">Ultrasonic Dist</div>
+              <div class="c-val"><span id="sDistVal">--</span><span class="c-unit">cm</span></div>
+              <div class="c-key">distance_cm</div>
+            </div>
+            <div class="card">
+              <div class="c-lbl">Available Space</div>
+              <div class="c-val"><span id="sSpaceVal">--</span><span class="c-unit">cm</span></div>
+              <div class="c-key">available_space_cm</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom: 10px;">
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Security Status</span>
+              <span id="sSecPill" class="pill">--</span>
+            </div>
+            <div id="sSecVal" class="c-val sm">--</div>
+            <div class="c-sub" id="sAccSub">access_active: -- | tamper_alert: --</div>
+            <div class="c-key">security_status / access_remaining_sec</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Storage Uptime</span>
+              <span id="storNodePill" class="pill">--</span>
+            </div>
+            <div id="sUptimeVal" class="c-val sm">--</div>
+            <div class="c-sub">Total Scans: <strong id="sScanCount">--</strong></div>
+            <div class="c-key">uptime_sec / scan_count</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="c-lbl">Last RFID UID</div>
+            <div id="sUidVal" class="c-val sm mono">--</div>
+            <div class="c-key">last_uid</div>
+          </div>
+          <div class="card">
+            <div class="c-top">
+              <span class="c-lbl">Last Tag / Role</span>
+              <span id="sResPill" class="pill">--</span>
+            </div>
+            <div id="sLabelVal" class="c-val sm">--</div>
+            <div class="c-sub">Role: <span id="sRoleVal">--</span></div>
+            <div class="c-key">last_label / last_role / last_result</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Rolling Sparkline Charts -->
+      <div class="sec-head">
+        <h2>5. Live Session Trends (Rolling 30 Samples)</h2>
+        <span class="sec-meta" id="sampleCountMeta">0 samples</span>
+      </div>
+      <section class="panel" style="padding: 12px;">
+        <div class="chart-grid" style="margin-top: 0; grid-template-columns: 1fr;">
+          <div class="chart-box">
+            <div class="chart-head"><span>Soil Moisture &amp; Silo Fill (%)</span><strong id="chSoilLbl">--</strong></div>
+            <svg id="chartMoisture" class="spark" viewBox="0 0 320 74" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="chart-box">
+            <div class="chart-head"><span>Temperature (&deg;C) &amp; Humidity (%)</span><strong id="chTempLbl">--</strong></div>
+            <svg id="chartWeather" class="spark" viewBox="0 0 320 74" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="chart-box">
+            <div class="chart-head"><span>Air Quality Index (AQI)</span><strong id="chAqiLbl">--</strong></div>
+            <svg id="chartAqi" class="spark" viewBox="0 0 320 74" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- RFID AUDIT LOGS TABLE -->
+  <div class="sec-head">
+    <h2>6. RFID Access &amp; Inventory Audit Log</h2>
+    <span class="sec-meta">/storage_monitor/rfid_logs</span>
+  </div>
+  <section class="panel">
+    <div class="table-controls">
+      <input id="logFilter" type="text" placeholder="Filter by UID, label, role, or GRANTED/DENIED..." style="min-width: 260px;" oninput="renderRfidTable()" />
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="logCountBadge" class="badge">0 entries</span>
+        <button onclick="exportLogsCsv()">Export CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Firebase Key</th>
+            <th>Uptime (s)</th>
+            <th>RFID UID</th>
+            <th>Tag Label</th>
+            <th>Role</th>
+            <th>Result</th>
+            <th>Fill %</th>
+            <th>Est. Vol (L)</th>
+          </tr>
+        </thead>
+        <tbody id="rfidTableBody">
+          <tr><td colspan="8" style="color: var(--muted);">No RFID logs recorded in Firebase yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ALL FIREBASE PARAMETERS FLAT TABLE -->
+  <div class="sec-head">
+    <h2>7. Complete Live Parameter Registry (Every Firebase Key)</h2>
+    <span class="sec-meta">Auto-discovered from RTDB root</span>
+  </div>
+  <section class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Firebase Path</th>
+            <th>Parameter Key</th>
+            <th>Live Value</th>
+            <th>Data Type</th>
+          </tr>
+        </thead>
+        <tbody id="allParamsBody">
+          <tr><td colspan="4" style="color: var(--muted);">Loading all Firebase parameters...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- RAW JSON INSPECTOR -->
+  <div id="rawJsonSection" class="hidden">
+    <div class="sec-head">
+      <h2>Raw Firebase RTDB Payload</h2>
+      <span class="sec-meta">GET /.json</span>
+    </div>
+    <section class="panel">
+      <pre id="rawJsonPre" class="json-box">{}</pre>
+    </section>
+  </div>
+</main>
+
+<script>
+const FIREBASE_BASE_URL = 'https://farmer-assist-asymptote-default-rtdb.firebaseio.com';
+const FIREBASE_AUTH = ''; // Optional: add database secret if RTDB rules are locked
+
+let pollTimer = null;
+let isPaused = false;
+let latestDb = null;
+let cachedRfidLogs = [];
+
+// Track node liveliness by checking if uptime_sec advances
+const nodeTracker = {
+  irr: { lastUptime: null, lastChangeAt: 0 },
+  stor: { lastUptime: null, lastChangeAt: 0 }
+};
+
+// Rolling 30-sample trend buffers
+const MAX_POINTS = 30;
+const historyBuf = {
+  soil: [],
+  fill: [],
+  temp: [],
+  hum: [],
+  aqi: []
+};
+
+function esc(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtNum(v, decimals = 1) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '--';
+  return Number(v).toFixed(decimals);
+}
+
+function fmtUptime(sec) {
+  if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return '--';
+  const total = Math.max(0, Math.floor(Number(sec)));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return (h > 0 ? h + 'h ' : '') + m + 'm ' + s + 's (' + total + 's)';
+}
+
+function pushSample(arr, val) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return;
+  arr.push(Number(val));
+  if (arr.length > MAX_POINTS) arr.shift();
+}
+
+function checkNodeOnline(key, uptimeVal) {
+  const t = nodeTracker[key];
+  const now = Date.now();
+  if (uptimeVal === null || uptimeVal === undefined) return 'NO DATA';
+  if (t.lastUptime === null || Number(uptimeVal) !== t.lastUptime) {
+    t.lastUptime = Number(uptimeVal);
+    t.lastChangeAt = now;
+    return 'ACTIVE';
+  }
+  return (now - t.lastChangeAt < 20000) ? 'ACTIVE' : 'STALE';
+}
+
+function renderSvgChart(svgId, seriesList, minY, maxY) {
+  const svg = document.getElementById(svgId);
+  const w = 320, h = 74, pad = 6;
+  let html = '';
+  // Subtle horizontal grid lines
+  for (let i = 0; i <= 2; i++) {
+    const y = pad + ((h - pad * 2) * i) / 2;
+    html += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#243759" stroke-width="0.7" stroke-dasharray="3,3" />`;
+  }
+
+  for (const s of seriesList) {
+    const pts = s.data;
+    if (pts.length < 2) continue;
+    const span = Math.max(1e-3, maxY - minY);
+    const coords = pts.map((v, idx) => {
+      const x = (idx / (MAX_POINTS - 1)) * w;
+      const clamped = Math.min(maxY, Math.max(minY, v));
+      const y = h - pad - ((clamped - minY) / span) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    html += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(' ')}" />`;
+  }
+  svg.innerHTML = html;
+}
+
+function renderAlerts(irr, stor) {
+  const alerts = [];
+  if (irr && irr.gas_alert) {
+    alerts.push({ cls: 'danger', text: `GAS SAFETY ALERT: Elevated gas levels detected (AQI ${irr.aqi}, CO ${fmtNum(irr.co_ppm)} ppm, CH4 ${fmtNum(irr.ch4_lpg_ppm, 0)} ppm, CO2 ${fmtNum(irr.co2_eq_ppm, 0)} ppm, NH3 ${fmtNum(irr.nh3_ppm)} ppm).` });
+  }
+  if (stor && stor.tamper_alert) {
+    alerts.push({ cls: 'danger', text: `STORAGE TAMPER ALERT: Unauthorized drop in grain/produce stock detected (Current Fill: ${fmtNum(stor.fill_pct)}%).` });
+  }
+  if (irr && irr.is_raining) {
+    alerts.push({ cls: 'warn', text: `RAIN OVERRIDE ACTIVE: Rain intensity at ${irr.rain_intensity_pct ?? irr.rain_pct ?? 0}% (${irr.rain_status || 'RAINING'}) — irrigation pump locked OFF in AUTO mode.` });
+  }
+  if (stor && stor.access_active) {
+    alerts.push({ cls: 'ok', text: `AUTHORIZED STORAGE ACCESS OPEN: ${stor.last_label || stor.last_uid} — ${stor.access_remaining_sec ?? 0}s remaining in loading window.` });
+  }
+  const container = document.getElementById('alertStack');
+  if (!alerts.length) {
+    container.innerHTML = `<div class="alert-bar ok"><span>All safety systems nominal — Monitoring ESP32 Irrigation &amp; ESP8266 Storage live from Firebase RTDB.</span><span class="mono" style="font-size:11px;">NO ACTIVE ALERTS</span></div>`;
+  } else {
+    container.innerHTML = alerts.map(a => `<div class="alert-bar ${a.cls}"><span>${esc(a.text)}</span></div>`).join('');
+  }
+}
+
+function renderIrrigation(irr) {
+  if (!irr) return;
+
+  const statusNode = checkNodeOnline('irr', irr.uptime_sec);
+  const nodePill = document.getElementById('irrNodePill');
+  nodePill.textContent = statusNode;
+  nodePill.className = 'pill ' + (statusNode === 'ACTIVE' ? 'good' : 'warn');
+
+  const pumpOn = Boolean(irr.pump_on);
+  document.getElementById('pumpVal').textContent = irr.pump_state || (pumpOn ? 'ON' : 'OFF');
+  document.getElementById('pumpVal').style.color = pumpOn ? '#34d399' : '#94a3b8';
+  const pumpPill = document.getElementById('pumpPill');
+  pumpPill.textContent = pumpOn ? 'RUNNING' : 'STANDBY';
+  pumpPill.className = 'pill ' + (pumpOn ? 'good' : '');
+
+  const mode = irr.control_mode || (irr.auto_mode === false ? 'MANUAL' : 'AUTO');
+  document.getElementById('modeVal').textContent = mode;
+  document.getElementById('modePill').textContent = mode;
+
+  document.getElementById('irrUptimeVal').textContent = fmtUptime(irr.uptime_sec);
+  document.getElementById('sysStatusVal').textContent = irr.system_status || irr.status || '--';
+
+  const soilPct = Number(irr.soil_moisture_pct ?? 0);
+  document.getElementById('soilVal').textContent = fmtNum(soilPct, 0);
+  const soilBar = document.getElementById('soilBar');
+  soilBar.style.width = Math.min(100, Math.max(0, soilPct)) + '%';
+  soilBar.style.background = soilPct < 35 ? '#f59e0b' : (soilPct <= 75 ? '#10b981' : '#38bdf8');
+  const sp = document.getElementById('soilPill');
+  sp.textContent = irr.soil_status || '--';
+  sp.className = 'pill ' + (irr.soil_status === 'OPTIMAL' ? 'good' : (irr.soil_status === 'DRY' ? 'warn' : 'info'));
+
+  const rainPct = Number(irr.rain_intensity_pct ?? irr.rain_pct ?? 0);
+  document.getElementById('rainVal').textContent = fmtNum(rainPct, 0);
+  document.getElementById('rainBar').style.width = Math.min(100, Math.max(0, rainPct)) + '%';
+  const rp = document.getElementById('rainPill');
+  rp.textContent = irr.rain_status || (irr.is_raining ? 'RAINING' : 'DRY');
+  rp.className = 'pill ' + (irr.is_raining ? 'info' : 'good');
+
+  document.getElementById('tempVal').textContent = fmtNum(irr.temperature_c, 1);
+  document.getElementById('humVal').textContent  = fmtNum(irr.humidity_pct, 1);
+  document.getElementById('hiVal').textContent   = fmtNum(irr.heat_index_c, 1);
+  document.getElementById('vpdVal').textContent  = fmtNum(irr.vpd_kpa, 2);
+
+  const aqi = Number(irr.aqi ?? 0);
+  document.getElementById('aqiVal').textContent = irr.aqi !== undefined ? fmtNum(aqi, 0) : '--';
+  const aqPill = document.getElementById('aqPill');
+  aqPill.textContent = irr.air_quality || '--';
+  aqPill.className = 'pill ' + (aqi <= 50 ? 'good' : (aqi <= 100 ? 'warn' : 'bad'));
+  const aqiBar = document.getElementById('aqiBar');
+  aqiBar.style.width = Math.min(100, (aqi / 300) * 100) + '%';
+  aqiBar.style.background = aqi <= 50 ? '#10b981' : (aqi <= 100 ? '#f59e0b' : '#ef4444');
+
+  const gasAlert = Boolean(irr.gas_alert);
+  document.getElementById('gasAlertVal').textContent = gasAlert ? 'ALERT TRIGGERED' : 'SAFE';
+  document.getElementById('gasAlertVal').style.color = gasAlert ? '#f87171' : '#34d399';
+  const gp = document.getElementById('gasAlertPill');
+  gp.textContent = gasAlert ? 'DANGER' : 'NORMAL';
+  gp.className = 'pill ' + (gasAlert ? 'bad' : 'good');
+
+  document.getElementById('co2Val').textContent = fmtNum(irr.co2_eq_ppm, 0);
+  document.getElementById('nh3Val').textContent = fmtNum(irr.nh3_ppm, 1);
+  document.getElementById('coVal').textContent  = fmtNum(irr.co_ppm, 1);
+  document.getElementById('ch4Val').textContent = fmtNum(irr.ch4_lpg_ppm, 0);
+
+  pushSample(historyBuf.soil, irr.soil_moisture_pct);
+  pushSample(historyBuf.temp, irr.temperature_c);
+  pushSample(historyBuf.hum, irr.humidity_pct);
+  pushSample(historyBuf.aqi, irr.aqi);
+}
+
+function renderStorage(stor) {
+  if (!stor) return;
+
+  const statusNode = checkNodeOnline('stor', stor.uptime_sec);
+  const nodePill = document.getElementById('storNodePill');
+  nodePill.textContent = statusNode;
+  nodePill.className = 'pill ' + (statusNode === 'ACTIVE' ? 'good' : 'warn');
+
+  const fill = Number(stor.fill_pct ?? 0);
+  document.getElementById('sFillBig').textContent = fmtNum(fill, 1) + '%';
+  document.getElementById('sStatusOverlay').textContent = stor.stock_status || '--';
+  const liquid = document.getElementById('siloFillVisual');
+  liquid.style.height = Math.min(100, Math.max(0, fill)) + '%';
+  liquid.style.background = fill <= 20
+    ? 'linear-gradient(180deg, rgba(245,158,11,0.85), rgba(180,83,9,0.95))'
+    : 'linear-gradient(180deg, rgba(16,185,129,0.85), rgba(5,150,105,0.95))';
+
+  const sp = document.getElementById('sStockPill');
+  sp.textContent = stor.stock_status || '--';
+  sp.className = 'pill ' + (stor.stock_status === 'NORMAL' ? 'good' : ((stor.stock_status === 'LOW STOCK' || stor.stock_status === 'EMPTY') ? 'warn' : 'info'));
+
+  document.getElementById('sVolVal').textContent    = fmtNum(stor.estimated_volume_l, 1);
+  document.getElementById('sHeightVal').textContent = fmtNum(stor.stock_height_cm, 1);
+  document.getElementById('sDistVal').textContent   = fmtNum(stor.distance_cm, 1);
+  document.getElementById('sSpaceVal').textContent  = fmtNum(stor.available_space_cm, 1);
+
+  const secVal = document.getElementById('sSecVal');
+  const secPill = document.getElementById('sSecPill');
+  const secLabel = stor.security_status || (stor.tamper_alert ? 'TAMPER ALERT' : (stor.access_active ? 'AUTHORIZED ACCESS' : 'LOCKED'));
+  secVal.textContent = secLabel;
+  if (stor.tamper_alert) {
+    secVal.style.color = '#f87171';
+    secPill.textContent = 'ALERT';
+    secPill.className = 'pill bad';
+  } else if (stor.access_active) {
+    secVal.style.color = '#34d399';
+    secPill.textContent = (stor.access_remaining_sec ?? 0) + 's LEFT';
+    secPill.className = 'pill good';
+  } else {
+    secVal.style.color = '#f1f5f9';
+    secPill.textContent = 'LOCKED';
+    secPill.className = 'pill';
+  }
+  document.getElementById('sAccSub').textContent =
+    `access_active: ${Boolean(stor.access_active)} | tamper_alert: ${Boolean(stor.tamper_alert)}`;
+
+  document.getElementById('sUptimeVal').textContent = fmtUptime(stor.uptime_sec);
+  document.getElementById('sScanCount').textContent = stor.scan_count ?? '--';
+
+  document.getElementById('sUidVal').textContent   = stor.last_uid || 'None';
+  document.getElementById('sLabelVal').textContent = stor.last_label || 'No Scan Yet';
+  document.getElementById('sRoleVal').textContent  = stor.last_role || '--';
+
+  const resPill = document.getElementById('sResPill');
+  resPill.textContent = stor.last_result || 'NONE';
+  resPill.className = 'pill ' + (stor.last_result === 'GRANTED' ? 'good' : (stor.last_result === 'DENIED' ? 'bad' : ''));
+
+  pushSample(historyBuf.fill, stor.fill_pct);
+}
+
+function renderRfidTable() {
+  const q = (document.getElementById('logFilter').value || '').trim().toLowerCase();
+  const filtered = cachedRfidLogs.filter(row => {
+    if (!q) return true;
+    return [row.key, row.uid, row.label, row.role, row.result]
+      .some(v => String(v ?? '').toLowerCase().includes(q));
+  });
+
+  document.getElementById('logCountBadge').textContent = `${filtered.length} entries`;
+  const tbody = document.getElementById('rfidTableBody');
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">No matching RFID log entries.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(r => {
+    const cls = r.result === 'GRANTED' ? 'good' : (r.result === 'DENIED' ? 'bad' : '');
+    return `<tr>
+      <td class="mono" style="color:var(--dim);">${esc(r.key)}</td>
+      <td class="mono">${esc(r.uptime_sec ?? '--')}s</td>
+      <td class="mono">${esc(r.uid ?? '--')}</td>
+      <td>${esc(r.label ?? '--')}</td>
+      <td>${esc(r.role ?? '--')}</td>
+      <td><span class="pill ${cls}">${esc(r.result ?? '--')}</span></td>
+      <td>${fmtNum(r.fill_pct, 1)}%</td>
+      <td>${fmtNum(r.estimated_volume_l, 1)} L</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAllParametersTable(dbObj) {
+  const rows = [];
+  function walk(node, path) {
+    if (node === null || node === undefined) return;
+    if (typeof node !== 'object' || Array.isArray(node)) {
+      const idx = path.lastIndexOf('/');
+      rows.push({
+        parent: idx > 0 ? path.slice(0, idx) : '/',
+        key: idx >= 0 ? path.slice(idx + 1) : path,
+        value: node,
+        type: Array.isArray(node) ? 'array' : typeof node
+      });
+      return;
+    }
+    for (const k of Object.keys(node)) {
+      // Summarize rfid_logs count in flat table so thousands of logs don't flood the registry
+      if (path === '/storage_monitor' && k === 'rfid_logs' && node[k] && typeof node[k] === 'object') {
+        rows.push({
+          parent: '/storage_monitor',
+          key: 'rfid_logs',
+          value: `${Object.keys(node[k]).length} log record(s) (see Section 6)`,
+          type: 'object'
+        });
+        continue;
+      }
+      walk(node[k], `${path}/${k}`);
+    }
+  }
+
+  walk(dbObj, '');
+  const tbody = document.getElementById('allParamsBody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Database is currently empty.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td class="mono" style="color:var(--dim);">${esc(r.parent)}</td>
+    <td class="mono" style="color:#7dd3fc;">${esc(r.key)}</td>
+    <td class="mono">${esc(r.value)}</td>
+    <td style="color:var(--muted);">${esc(r.type)}</td>
+  </tr>`).join('');
+}
+
+function updateCharts() {
+  const n = Math.max(historyBuf.soil.length, historyBuf.fill.length, historyBuf.temp.length);
+  document.getElementById('sampleCountMeta').textContent = `${n} sample${n === 1 ? '' : 's'}`;
+
+  const lastSoil = historyBuf.soil.at(-1);
+  const lastFill = historyBuf.fill.at(-1);
+  document.getElementById('chSoilLbl').textContent =
+    `Soil ${fmtNum(lastSoil, 0)}% • Silo ${fmtNum(lastFill, 1)}%`;
+  renderSvgChart('chartMoisture', [
+    { data: historyBuf.soil, color: '#38bdf8' },
+    { data: historyBuf.fill, color: '#10b981' }
+  ], 0, 100);
+
+  const lastTemp = historyBuf.temp.at(-1);
+  const lastHum = historyBuf.hum.at(-1);
+  document.getElementById('chTempLbl').textContent =
+    `${fmtNum(lastTemp, 1)} °C • ${fmtNum(lastHum, 0)}% RH`;
+  renderSvgChart('chartWeather', [
+    { data: historyBuf.temp, color: '#f59e0b' },
+    { data: historyBuf.hum, color: '#a78bfa' }
+  ], 0, 100);
+
+  const lastAqi = historyBuf.aqi.at(-1);
+  document.getElementById('chAqiLbl').textContent = `AQI ${fmtNum(lastAqi, 0)}`;
+  renderSvgChart('chartAqi', [
+    { data: historyBuf.aqi, color: '#ef4444' }
+  ], 0, 300);
+}
+
+async function fetchDatabase(manual = false) {
+  if (isPaused && !manual) return;
+
+  const url = `${FIREBASE_BASE_URL}/.json` + (FIREBASE_AUTH ? `?auth=${encodeURIComponent(FIREBASE_AUTH)}` : '');
+  const badge = document.getElementById('connBadge');
+
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    latestDb = data || {};
+
+    badge.className = 'badge ok';
+    badge.innerHTML = '<span class="dot pulse"></span>FIREBASE LIVE';
+    document.getElementById('syncTimeBadge').textContent = 'Sync: ' + new Date().toLocaleTimeString();
+
+    const irr = latestDb.irrigation_weather ? latestDb.irrigation_weather.live : null;
+    const stor = latestDb.storage_monitor ? latestDb.storage_monitor.live : null;
+    const rawLogs = latestDb.storage_monitor ? latestDb.storage_monitor.rfid_logs : null;
+
+    renderAlerts(irr, stor);
+    renderIrrigation(irr);
+    renderStorage(stor);
+
+    // Parse RFID audit logs newest-first (Firebase push keys sort chronologically)
+    cachedRfidLogs = rawLogs
+      ? Object.entries(rawLogs)
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([key, val]) => ({ key, ...(val || {}) }))
+      : [];
+    renderRfidTable();
+    renderAllParametersTable(latestDb);
+    updateCharts();
+
+    document.getElementById('rawJsonPre').textContent = JSON.stringify(latestDb, null, 2);
+  } catch (err) {
+    badge.className = 'badge err';
+    badge.innerHTML = `<span class="dot"></span>ERROR (${esc(err.message)})`;
+  }
+}
+
+function restartPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  const ms = Number(document.getElementById('pollSelect').value) || 2000;
+  pollTimer = setInterval(() => fetchDatabase(false), ms);
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  document.getElementById('pauseBtn').textContent = isPaused ? 'Resume' : 'Pause';
+  if (!isPaused) fetchDatabase(true);
+}
+
+function toggleRawJson() {
+  document.getElementById('rawJsonSection').classList.toggle('hidden');
+}
+
+function exportLogsCsv() {
+  if (!cachedRfidLogs.length) return;
+  const header = ['firebase_key', 'uptime_sec', 'uid', 'label', 'role', 'result', 'fill_pct', 'estimated_volume_l'];
+  const lines = [header.join(',')];
+  for (const r of cachedRfidLogs) {
+    lines.push([
+      r.key, r.uptime_sec ?? '', r.uid ?? '', `"${String(r.label ?? '').replace(/"/g, '""')}"`,
+      r.role ?? '', r.result ?? '', r.fill_pct ?? '', r.estimated_volume_l ?? ''
+    ].join(','));
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `rfid_storage_logs_${Date.now()}.csv`;
+  a.click();
+}
+
+document.getElementById('pollSelect').addEventListener('change', restartPolling);
+
+fetchDatabase(true);
+restartPolling();
+</script>
+</body>
+</html>
